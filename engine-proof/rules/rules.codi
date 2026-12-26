@@ -1,0 +1,106 @@
+// The rules of GoreeCloud Sync. No files and no network here, only decisions.
+// SPDX-License-Identifier: Apache-2.0
+
+// A path that is safe below the chosen folder, or the reason why it is refused.
+export fn safe_name(path: Text) -> Text! {
+    if path == "" { fail "a file needs a name" }
+    if path.len > 1024 { fail "the path is too long" }
+    let parts = path.split("/")
+    if parts.len > 32 { fail "the path is too deep" }
+    for part in parts { try check_part(part) }
+    return path
+}
+
+fn check_part(part: Text) -> ! {
+    if part == "" { fail "a part of the path is empty" }
+    if part == "." or part == ".." { fail "the path tries to leave the folder" }
+    if part.len > 255 { fail "a name is too long" }
+    if part.ends_with(".") or part.ends_with(" ") or part.starts_with(" ") { fail "a name starts or ends with a space or dot" }
+    // Marks that turn the reading direction around can hide the real ending of a name.
+    // U+202A to U+202E are 226 128 170 to 174, and U+2066 to U+2069 are 226 129 166 to 169.
+    var at = 0
+    while at < part.len {
+        let b = part.byte(at)
+        if b < 32 or b == 127 { fail "a name holds a control character" }
+        // " * : < > ? \ |
+        if b == 34 or b == 42 or b == 58 or b == 60 or b == 62 or b == 63 or b == 92 or b == 124 { fail "a name holds a character that other systems forbid" }
+        if b == 226 and at + 2 < part.len {
+            let c = part.byte(at + 1)
+            let d = part.byte(at + 2)
+            if c == 128 and d >= 170 and d <= 174 { fail "a name holds a hidden direction mark" }
+            if c == 129 and d >= 166 and d <= 169 { fail "a name holds a hidden direction mark" }
+        }
+        at += 1
+    }
+    let stem = small(part.split(".")[0].trim())
+    for word in ["con", "prn", "aux", "nul"] { if stem == word { fail "the name is reserved on Windows" } }
+    if stem.len == 4 and (stem.starts_with("com") or stem.starts_with("lpt")) {
+        let digit = stem.byte(3)
+        if digit >= 48 and digit <= 57 { fail "the name is reserved on Windows" }
+    }
+}
+
+fn small(t: Text) -> Text {
+    var out: List[Text] = []
+    for c in t.chars() {
+        let b = c.byte(0)
+        if c.len == 1 and b >= 65 and b <= 90 {
+            out.push("abcdefghijklmnopqrstuvwxyz".slice(b - 65, b - 64))
+        } else {
+            out.push(c)
+        }
+    }
+    return out.join("")
+}
+
+// Who is known. A name alone proves nothing, only the key does.
+struct Trust { names: List[Text], keys: List[Text] }
+
+export fn Trust.new() -> Trust = Trust { names: [], keys: [] }
+
+export fn Trust.add(var t: Trust, name: Text, key: Text) -> ! {
+    if name.trim() == "" or name.contains("\t") or name.contains("\n") { fail "a device needs a plain name" }
+    if key.len != 64 { fail "this is not a device key" }
+    t.names.push(name)
+    t.keys.push(key)
+}
+
+// known, changed or unknown.
+export fn Trust.check(t: Trust, name: Text, key: Text) -> Text {
+    for k in t.keys { if k == key { return "known" } }
+    for n in t.names { if small(n.trim()) == small(name.trim()) { return "changed" } }
+    return "unknown"
+}
+
+// Which part comes next. A part counts only after it was saved.
+struct Plan { total: Int, part: Int, saved: Int }
+
+export fn Plan.new(total: Int, part: Int, saved: Int) -> Plan! {
+    if total < 0 or part <= 0 or saved < 0 { fail "the plan holds a wrong number" }
+    let p = Plan { total: total, part: part, saved: saved }
+    if saved > p.count() { fail "more parts are saved than the file has" }
+    return p
+}
+
+export fn Plan.count(p: Plan) -> Int {
+    if p.total == 0 { return 0 }
+    return (p.total - 1) / p.part + 1
+}
+
+// The next part, or -1 when every part is saved.
+export fn Plan.next(p: Plan) -> Int {
+    if p.saved < p.count() { return p.saved }
+    return -1
+}
+
+export fn Plan.length(p: Plan, index: Int) -> Int! {
+    if index < 0 or index >= p.count() { fail "the file has no such part" }
+    let left = p.total - index * p.part
+    if left < p.part { return left }
+    return p.part
+}
+
+export fn Plan.save(var p: Plan, index: Int) -> ! {
+    if index != p.saved or index >= p.count() { fail "part {index} was not the next one" }
+    p.saved += 1
+}

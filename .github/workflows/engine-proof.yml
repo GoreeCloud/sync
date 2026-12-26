@@ -1,0 +1,61 @@
+name: Engine proof
+on:
+  pull_request:
+    paths: [engine-proof/**, .github/workflows/engine-proof.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: engine-proof-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: GoreeCloud/codi
+          ref: 1f050263a2e5f610f72a16bbd9b139dda830c873
+          path: codi
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.0 --profile minimal -c clippy && rustup default 1.97.0
+      - run: cargo build --release --manifest-path codi/Cargo.toml
+      - run: cargo build --locked && cargo clippy --locked -- -D warnings
+        working-directory: engine-proof
+        env:
+          CODI: ${{ github.workspace }}/codi/target/release/codi
+      - name: Build for a phone
+        working-directory: engine-proof
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME"
+          BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          ../codi/target/release/codi build rules/rules.codi --library --target android -o ../phone-rules
+          find ../phone-rules -type f
+          rustup target add aarch64-linux-android
+          export RULES_DIR="$(dirname "$(find "$PWD/../phone-rules" -path '*arm64*' -name librules.so)")"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/aarch64-linux-android29-clang" CC_aarch64_linux_android="$BIN/aarch64-linux-android29-clang" AR_aarch64_linux_android="$BIN/llvm-ar"
+          cargo build --locked --target aarch64-linux-android
+          mkdir ../phone && cp target/aarch64-linux-android/debug/sync-proof "$RULES_DIR/librules.so" ../phone/
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: phone
+          path: phone
+          retention-days: 3
+      - name: Fetch the relay
+        run: |
+          curl -sSfL -o relay.tar.gz https://github.com/n0-computer/iroh/releases/download/v1.7.0/iroh-relay-v1.7.0-x86_64-unknown-linux-musl.tar.gz
+          echo "5bae9cb4a5cc08a727d2dc8cb1572908daf1311db60daff863b60cb021f53704  relay.tar.gz" | sha256sum -c
+          mkdir relay && tar xzf relay.tar.gz -C relay && find relay -type f
+      - name: Change the network
+        run: |
+          sudo sysctl -q kernel.apparmor_restrict_unprivileged_userns=0
+          engine-proof/tests/networks.sh engine-proof/target/debug/sync-proof "$RUNNER_TEMP" "$(find relay -name iroh-relay -type f)"
+      - name: Force the failures, then send 10 GB
+        if: always()
+        run: df -h . && python3 engine-proof/tests/forced_failures.py engine-proof/target/debug/sync-proof "$RUNNER_TEMP" 10000000000

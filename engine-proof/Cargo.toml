@@ -1,0 +1,20 @@
+[package]
+name = "sync-proof"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.91"
+license = "Apache-2.0"
+publish = false
+description = "Engine proof for GoreeCloud Sync. Not a product."
+
+[dependencies]
+iroh = "=1.7.0"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-util", "time", "signal"] }
+anyhow = "1"
+getrandom = "0.3"
+blake3 = "1"
+sha2 = "0.10"
+rustix = { version = "1", features = ["fs"] }
+
+[profile.dev.package."*"]
+opt-level = 2
