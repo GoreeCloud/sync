@@ -3,7 +3,7 @@
 > No tests exist yet.
 
 ## Tests that must fail safely
-Every test uses made-up files and is run on Android and Linux. Later platforms repeat them.
+The test for each single threat is in [security](../SECURITY.md). Every test uses made-up files and is run on Android and Linux. Later platforms repeat them.
 
 | Area | Forced failures |
 | --- | --- |
@@ -31,6 +31,6 @@ A build is not a release, and a test in an emulator is not a test on a phone.
 | Document control | Value |
 | --- | --- |
 | Status | Planning |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T17:34:50+00:00 |
+| Last edited | 2026-12-26T18:10:00+00:00 |
