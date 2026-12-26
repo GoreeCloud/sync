@@ -1,9 +1,10 @@
 build/
-target/
-.gradle/
-local.properties
-__pycache__/
-*.log
+/engine-proof/target/
 .env
-*.key
+.gradle/
 *.jks
+*.key
+local.properties
+*.log
+__pycache__/
+target/
