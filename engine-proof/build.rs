@@ -14,6 +14,7 @@ fn main() {
         out
     });
     println!("cargo:rustc-link-search=native={}", dir.display());
-    println!("cargo:rustc-link-lib=static=rules");
+    // Codi makes shared libraries for Android.
+    println!("cargo:rustc-link-lib={}=rules", if env::var("CARGO_CFG_TARGET_OS").unwrap() == "android" { "dylib" } else { "static" });
     println!("cargo:rustc-link-lib=m");
 }

@@ -30,6 +30,23 @@ jobs:
         working-directory: engine-proof
         env:
           CODI: ${{ github.workspace }}/codi/target/release/codi
+      - name: Build for a phone
+        working-directory: engine-proof
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME"
+          BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          ../codi/target/release/codi build rules/rules.codi --library --target android -o ../phone-rules
+          find ../phone-rules -type f
+          rustup target add aarch64-linux-android
+          export RULES_DIR="$(dirname "$(find "$PWD/../phone-rules" -path '*arm64*' -name librules.so)")"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/aarch64-linux-android29-clang" CC_aarch64_linux_android="$BIN/aarch64-linux-android29-clang" AR_aarch64_linux_android="$BIN/llvm-ar"
+          cargo build --locked --target aarch64-linux-android
+          mkdir ../phone && cp target/aarch64-linux-android/debug/sync-proof "$RULES_DIR/librules.so" ../phone/
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: phone
+          path: phone
+          retention-days: 3
       - name: Fetch the relay
         run: |
           curl -sSfL -o relay.tar.gz https://github.com/n0-computer/iroh/releases/download/v1.7.0/iroh-relay-v1.7.0-x86_64-unknown-linux-musl.tar.gz

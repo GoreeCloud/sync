@@ -18,7 +18,8 @@ wire a2 b2 $A $B 10.77.2.1/24 10.77.2.2/24   # the second network
 wire a3 r1 $A $R 10.77.3.1/24 10.77.3.2/24   # the way to the relay
 wire b3 r2 $B $R 10.77.4.1/24 10.77.4.2/24
 P="--home $W/phone --name Phone"; H="--home $W/laptop --port 47400 --numbers yes"
-listen() { in_ $B "$EXE" listen $H --name Laptop "$@" > "$W/listen.log" 2>&1 & LP=$!; for _ in $(seq 100); do grep -q READY "$W/listen.log" && break; sleep .1; done; ID=$(sed -n 's/^READY \([0-9a-f]*\).*/\1/p' "$W/listen.log"); }
+# exec, so that the number belongs to the listener itself and can be stopped.
+listen() { (exec nsenter -t "$B" -n "$EXE" listen $H --name Laptop "$@") > "$W/listen.log" 2>&1 & LP=$!; for _ in $(seq 100); do grep -q READY "$W/listen.log" && break; sleep .1; done; ID=$(sed -n 's/^READY \([0-9a-f]*\).*/\1/p' "$W/listen.log"); }
 sum() { sed -n 's/.*sha256 //p' "$1" | head -1; }
 same() { [ -f "$2" ] && [ "$(sha256sum < "$2" | cut -d' ' -f1)" = "$(sum "$1")" ]; }
 
@@ -41,9 +42,10 @@ kill $LP; wait $LP 2>/dev/null
 
 if [ -n "$RELAY" ]; then
   in_ $A ip link set a1 down; in_ $A ip link set a2 down
-  in_ $R "$RELAY" --dev > "$W/relay.log" 2>&1 & sleep 2
-  # Both sides reach the relay under the same name, but never each other.
-  in_ $R ip addr add 10.77.9.9/32 dev lo; in_ $A ip route add 10.77.9.9 via 10.77.3.2; in_ $B ip route add 10.77.9.9 via 10.77.4.2
+  # Both sides reach the relay under the same address, but never each other.
+  in_ $R ip addr add 10.77.9.9/32 dev lo
+  (exec nsenter -t "$R" -n "$RELAY" --dev) > "$W/relay.log" 2>&1 & sleep 2
+  in_ $A ip route add 10.77.9.9 via 10.77.3.2; in_ $B ip route add 10.77.9.9 via 10.77.4.2
   U=http://10.77.9.9:3340
   listen --dir "$W/in" --relay $U
   in_ $A ping -c1 -W1 10.77.4.1 > /dev/null 2>&1 && echo "  WARNING: a direct way exists"
