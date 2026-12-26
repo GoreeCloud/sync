@@ -1,0 +1,9 @@
+build/
+target/
+.gradle/
+local.properties
+__pycache__/
+*.log
+.env
+*.key
+*.jks
