@@ -24,9 +24,9 @@ The server parts are optional. Nearby sending and folders between devices that c
 | Layer | Choice | State |
 | --- | --- | --- |
 | Our own code | Codi, beneath the interface, if the engine proof shows that it can drive the connection library. If not, Rust fills the gap, and the missing part is recorded for Codi | Decided, tested in stage 1 |
-| Earlier Rust foundation | Its file list, journal, checksum and safe-writing parts are compared with a new start | To be reviewed |
-| Connections | [iroh](https://github.com/n0-computer/iroh), Apache-2.0 or MIT. QUIC with TLS 1.3, device keys as addresses, direct connections with a relay as the fallback | Candidate |
-| Checked transfer of large files | iroh-blobs with BLAKE3, or our own list of parts over iroh | Candidate, compared in the audit |
+| Earlier Rust foundation | Not used again. Its ideas and test cases are, see below | Decided after the review of December 26, 2026 |
+| Connections | [iroh](https://github.com/n0-computer/iroh), Apache-2.0 or MIT. QUIC with TLS 1.3, device keys as addresses, direct connections with a relay as the fallback. Never below version 1.6.0, and 1.7.0 for the engine proof | Candidate |
+| Checked transfer of large files | Our own list of parts over iroh. iroh-blobs says of its current version that it is not of production quality yet, so it is only the comparison | Candidate, tested in stage 1 |
 | Android | Kotlin and Jetpack Compose | Decided |
 | Linux | Qt Quick with Qt 6 | Decided |
 | Windows | Qt Quick, native | Candidate |
@@ -35,6 +35,27 @@ The server parts are optional. Nearby sending and folders between devices that c
 | Data on the server | PostgreSQL for records, files for encrypted items | Candidate |
 
 **Outside engine and Codi:** iroh is transport and cryptography, so it may stay in its own language. This answer is checked again in the audit. We write no cryptography of our own.
+
+## The earlier Rust code
+On December 26, 2026 the newest copy, about 3,000 lines, was tested again. All 73 tests passed. Four more checks were written for the review, and they showed what those tests leave out.
+
+| Check | Result |
+| --- | --- |
+| Continue after an orderly stop | Works |
+| Continue after the program was killed | **Refused.** Its lock folder stays behind and blocks the transfer |
+| Continue when the last part was saved but not yet noted | **Refused** because of the different length |
+| Names such as `Café.jpg` and `Photo (1).jpg` | **Refused.** Only plain English letters, digits, space, dot, dash and underscore are allowed |
+
+| Part | Answer | What stays |
+| --- | --- | --- |
+| File list and names | Idea only | Limits for depth and length, forbidden Windows names, no way out of the folder |
+| Offer format | No | It was made for one complete message without encryption. The new format follows the connection library |
+| Journal | Idea only | Save the data first, then note it, then confirm it |
+| Checksums | Idea only | Check the exact length and the end of the file, not only the checksum |
+| Safe writing | Idea only | A private folder, no links, no second name for the same file. Limited to 256 files and to Linux and similar systems |
+| Command line | No | It only shows a plan |
+
+So Sync starts new. The refused cases above become tests of the engine proof. Because no code is taken over, no answer about its license is needed. The six changes on its main line come from the GoreeCloud account.
 
 ## How a transfer works
 1. The sender makes a list of the files with sizes, dates and checksums. The receiver treats names as untrusted text.
@@ -49,7 +70,7 @@ The server parts are optional. Nearby sending and folders between devices that c
 The local network, Bluetooth, remembered addresses and the private network are tried at the same time. A QR code or a typed address always works as the last way. A found name proves nothing. Only the key does.
 
 ## How holding works
-The sender encrypts the item for the keys of the receiving device before it leaves. The server sees the size, the time and which device it is for, but not the names or contents. The item is deleted after it arrived or after its time ran out. The format is chosen from qualified standards in the security review.
+The sender encrypts the item for the keys of the receiving device before it leaves. The server sees the size, the time and which device it is for, but not the names or contents. The item is deleted after it arrived or after its time ran out. The contents are encrypted in parts with libsodium, and the key is locked for each receiving device. See [security](../SECURITY.md).
 
 ## How folders work
 - Each device keeps an index of files with a history of who changed what. Two changes that did not know of each other are a conflict, and both are kept.
@@ -92,6 +113,6 @@ Settings, folders, rules and device names can be exported and imported. Keys are
 | Document control | Value |
 | --- | --- |
 | Status | Planning |
-| Internal document revision | rev.1 |
+| Internal document revision | rev.2 |
 | External document version | 1.0.0 |
-| Last edited | 2026-12-26T17:34:50+00:00 |
+| Last edited | 2026-12-26T18:10:00+00:00 |
